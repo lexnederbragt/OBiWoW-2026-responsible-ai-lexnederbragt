@@ -20,6 +20,8 @@ TASK_DIR = REPO_ROOT / "task2"
 OUTPUT_HTML = TASK_DIR / "interactive_ihd_gene_labels.html"
 ZOOM_LABEL_SPAN_BP = 150_000_000
 MAX_RENDER_POINTS = 30_000
+MAX_LABEL_HITS = 120
+LABEL_MIN_DISTANCE_BP = 250_000
 
 
 def _prepare_points() -> tuple[list[dict[str, object]], list[dict[str, object]], list[dict[str, object]], float, float]:
@@ -28,7 +30,12 @@ def _prepare_points() -> tuple[list[dict[str, object]], list[dict[str, object]],
 
     chromosome_order = sorted(ihd.data["chromosome"].dropna().unique().tolist())
     plotted, centers = compute_genomic_x_positions(ihd.data, chromosome_order=chromosome_order)
-    lead_hits = select_lead_hits(ihd.data, pvalue_threshold=5e-8, min_distance_bp=500_000, max_hits=40)
+    lead_hits = select_lead_hits(
+        ihd.data,
+        pvalue_threshold=5e-8,
+        min_distance_bp=LABEL_MIN_DISTANCE_BP,
+        max_hits=MAX_LABEL_HITS,
+    )
     labels = match_hits_to_genes(lead_hits, genes, max_distance_bp=250_000)
     if not labels.empty:
         label_plot, _ = compute_genomic_x_positions(labels, chromosome_order=chromosome_order)
@@ -113,6 +120,8 @@ def _build_html(points: list[dict[str, object]], centers: list[dict[str, object]
     </p>
     <div id=\"controls\">
       <button id=\"reset\" type=\"button\">Reset zoom</button>
+      <button id=\"zoom-out\" type=\"button\">Zoom out ×2</button>
+      <button id=\"back\" type=\"button\">Back</button>
       <label><input id=\"label-toggle\" type=\"checkbox\" checked /> Show gene annotations when zoomed in</label>
     </div>
     <div id=\"plot-wrap\">
@@ -135,12 +144,15 @@ def _build_html(points: list[dict[str, object]], centers: list[dict[str, object]
     const tooltip = document.getElementById('tooltip');
     const status = document.getElementById('status');
     const resetButton = document.getElementById('reset');
+    const zoomOutButton = document.getElementById('zoom-out');
+    const backButton = document.getElementById('back');
     const labelToggle = document.getElementById('label-toggle');
     const padding = {{ left: 70, right: 25, top: 30, bottom: 70 }};
     const plotWidth = canvas.width - padding.left - padding.right;
     const plotHeight = canvas.height - padding.top - padding.bottom;
     let dragStart = null;
     let dragCurrent = null;
+    const viewHistory = [];
 
     function xToCanvas(x) {{
       return padding.left + ((x - view.xMin) / (view.xMax - view.xMin)) * plotWidth;
@@ -156,6 +168,26 @@ def _build_html(points: list[dict[str, object]], centers: list[dict[str, object]
 
     function visibleSpan() {{
       return view.xMax - view.xMin;
+    }}
+
+    function pushHistory() {{
+      viewHistory.push({{ ...view }});
+      if (viewHistory.length > 50) {{
+        viewHistory.shift();
+      }}
+    }}
+
+    function zoomOut(factor) {{
+      pushHistory();
+      const center = (view.xMin + view.xMax) / 2;
+      const span = (view.xMax - view.xMin) * factor;
+      view.xMin = Math.max(fullView.xMin, center - span / 2);
+      view.xMax = Math.min(fullView.xMax, center + span / 2);
+      if (view.xMin === fullView.xMin || view.xMax === fullView.xMax) {{
+        view.xMin = fullView.xMin;
+        view.xMax = fullView.xMax;
+      }}
+      render();
     }}
 
     function clear() {{
@@ -303,6 +335,7 @@ def _build_html(points: list[dict[str, object]], centers: list[dict[str, object]
       const minPx = Math.min(dragStart.x, dragCurrent.x);
       const maxPx = Math.max(dragStart.x, dragCurrent.x);
       if (maxPx - minPx > 8) {{
+        pushHistory();
         view.xMin = Math.max(fullView.xMin, canvasToX(minPx));
         view.xMax = Math.min(fullView.xMax, canvasToX(maxPx));
       }}
@@ -326,7 +359,19 @@ def _build_html(points: list[dict[str, object]], centers: list[dict[str, object]
     }});
 
     resetButton.addEventListener('click', () => {{
+      pushHistory();
       view = {{ ...fullView }};
+      render();
+    }});
+
+    zoomOutButton.addEventListener('click', () => {{
+      zoomOut(2);
+    }});
+
+    backButton.addEventListener('click', () => {{
+      const previous = viewHistory.pop();
+      if (!previous) return;
+      view = previous;
       render();
     }});
 
