@@ -18,7 +18,8 @@ DATA_DIR = REPO_ROOT / "data" / "gwas"
 ANNOTATION_DIR = REPO_ROOT / "data" / "annotation"
 TASK_DIR = REPO_ROOT / "task2"
 OUTPUT_HTML = TASK_DIR / "interactive_ihd_gene_labels.html"
-ZOOM_LABEL_SPAN_BP = 12_000_000
+ZOOM_LABEL_SPAN_BP = 150_000_000
+MAX_RENDER_POINTS = 30_000
 
 
 def _prepare_points() -> tuple[list[dict[str, object]], list[dict[str, object]], list[dict[str, object]], float, float]:
@@ -34,6 +35,20 @@ def _prepare_points() -> tuple[list[dict[str, object]], list[dict[str, object]],
     else:
         label_plot = pd.DataFrame(columns=["chromosome", "position", "minus_log10_p", "label", "x"])
 
+    display_points = plotted.copy()
+    if len(display_points) > MAX_RENDER_POINTS:
+        lead_index = set(lead_hits.index.tolist())
+        background = display_points.loc[~display_points.index.isin(lead_index)].copy()
+        if len(background) > 0:
+            step = max(1, math.ceil(len(background) / max(1, MAX_RENDER_POINTS - len(lead_index))))
+            background = background.iloc[::step].copy()
+        highlighted = display_points.loc[display_points.index.isin(lead_index)].copy()
+        display_points = (
+            pd.concat([highlighted, background], ignore_index=False)
+            .sort_values(["chromosome", "position"], kind="mergesort")
+            .reset_index(drop=True)
+        )
+
     points = [
         {
             "x": int(row.x),
@@ -42,8 +57,9 @@ def _prepare_points() -> tuple[list[dict[str, object]], list[dict[str, object]],
             "position": int(row.position),
             "p_value": float(row.p_value),
             "variant_id": "" if pd.isna(row.variant_id) else str(row.variant_id),
+            "is_highlighted": bool(row.p_value <= 5e-8),
         }
-        for row in plotted.itertuples(index=False)
+        for row in display_points.itertuples(index=False)
     ]
     centers_payload = [
         {"chromosome": int(row.chromosome), "center": float(row.center)}
@@ -185,9 +201,9 @@ def _build_html(points: list[dict[str, object]], centers: list[dict[str, object]
         if (point.x < view.xMin || point.x > view.xMax || point.y < view.yMin || point.y > view.yMax) continue;
         const x = xToCanvas(point.x);
         const y = yToCanvas(point.y);
-        ctx.fillStyle = point.chromosome % 2 === 0 ? '#A0CBE8' : '#4C78A8';
+        ctx.fillStyle = point.is_highlighted ? '#D62728' : (point.chromosome % 2 === 0 ? '#A0CBE8' : '#4C78A8');
         ctx.beginPath();
-        ctx.arc(x, y, 2.2, 0, Math.PI * 2);
+        ctx.arc(x, y, point.is_highlighted ? 3.0 : 1.8, 0, Math.PI * 2);
         ctx.fill();
       }}
     }}
@@ -268,7 +284,8 @@ def _build_html(points: list[dict[str, object]], centers: list[dict[str, object]
       tooltip.style.display = 'block';
       tooltip.style.left = `${{event.clientX + 14}}px`;
       tooltip.style.top = `${{event.clientY + 14}}px`;
-      tooltip.innerHTML = `chr${{point.chromosome}}:${{point.position.toLocaleString()}}<br>-log10(p): ${{point.y.toFixed(2)}}<br>p: ${{point.p_value.toExponential(3)}}${{point.variant_id ? `<br>${{point.variant_id}}` : ''}}`;
+      const variantLine = point.variant_id ? '<br>' + point.variant_id : '';
+      tooltip.innerHTML = `chr${{point.chromosome}}:${{point.position.toLocaleString()}}<br>-log10(p): ${{point.y.toFixed(2)}}<br>p: ${{point.p_value.toExponential(3)}}${{variantLine}}`;
     }});
 
     canvas.addEventListener('mouseup', () => {{
