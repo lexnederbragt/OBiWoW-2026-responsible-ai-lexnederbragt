@@ -80,7 +80,10 @@ def _prepare_points() -> tuple[list[dict[str, object]], list[dict[str, object]],
 
 
 def _build_html(points: list[dict[str, object]], centers: list[dict[str, object]], labels: list[dict[str, object]], x_min: float, x_max: float) -> str:
-    max_y = max((point["y"] for point in points), default=1.0)
+    max_y = max(
+        max((point["y"] for point in points), default=1.0),
+        max((label["y"] for label in labels), default=1.0),
+    )
     y_max = max(8.0, math.ceil(max_y + 1.0))
     return f"""<!DOCTYPE html>
 <html lang=\"en\">
@@ -213,11 +216,18 @@ def _build_html(points: list[dict[str, object]], centers: list[dict[str, object]
       ctx.font = '12px Arial';
       ctx.fillStyle = '#111';
       ctx.textAlign = 'center';
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
+      ctx.lineWidth = 0.8;
       for (const item of labels) {{
         if (item.x < view.xMin || item.x > view.xMax || item.y < view.yMin || item.y > view.yMax) continue;
         const x = xToCanvas(item.x);
         const y = yToCanvas(item.y);
-        ctx.fillText(item.label, x, y - 8);
+        const labelY = Math.max(padding.top + 12, y - 10);
+        ctx.beginPath();
+        ctx.moveTo(x, y - 2);
+        ctx.lineTo(x, labelY + 2);
+        ctx.stroke();
+        ctx.fillText(item.label, x, labelY);
       }}
     }}
 

@@ -40,7 +40,7 @@
     const labels = [{"x":1053538589,"y":132.157,"chromosome":9,"position":22124141,"label":"CDKN2B-AS1"},{"x":754363569,"y":124.173,"chromosome":6,"position":160564494,"label":"LPA"},{"x":606702800,"y":40.5875,"chromosome":6,"position":12903725,"label":"PHACTR1"},{"x":109275908,"y":29.7749,"chromosome":1,"position":109275908,"label":"CELSR2"},{"x":1793989550,"y":24.6528,"chromosome":19,"position":44909976,"label":"ENSG00000280087"},{"x":1391290057,"y":23.0237,"chromosome":12,"position":111446804,"label":"SH2B3"},{"x":753851841,"y":22.2363,"chromosome":6,"position":160052766,"label":"IGF2R"},{"x":1760157797,"y":20.9432,"chromosome":19,"position":11078223,"label":"SMARCA4"},{"x":727650283,"y":19.4789,"chromosome":6,"position":133851208,"label":"TARID"},{"x":1391997135,"y":17.1043,"chromosome":12,"position":112153882,"label":"TRAFD1"},{"x":1589748268,"y":16.8566,"chromosome":15,"position":78760413,"label":"ADAMTS7"},{"x":1601872237,"y":16.7025,"chromosome":15,"position":90884382,"label":"FES"},{"x":425577364,"y":16.6683,"chromosome":2,"position":202939682,"label":"WDR12"},{"x":905922307,"y":16.3093,"chromosome":7,"position":150993088,"label":"NOS3"},{"x":308173320,"y":15.86,"chromosome":2,"position":85535638,"label":"PARTICL"},{"x":1279843253,"y":15.4834,"chromosome":11,"position":103826123,"label":"PDGFDDN"},{"x":585526739,"y":15.4634,"chromosome":4,"position":147449396,"label":"PRMT5P1"},{"x":1828211076,"y":15.2844,"chromosome":21,"position":34221526,"label":"MRPS6"},{"x":56501007,"y":15.0922,"chromosome":1,"position":56501007,"label":"ENSG00000284686"},{"x":1031414448,"y":15.0341,"chromosome":8,"position":125492141,"label":"TRIB1AL"},{"x":55039974,"y":14.8439,"chromosome":1,"position":55039974,"label":"PCSK9"},{"x":1510987855,"y":14.1659,"chromosome":13,"position":110165755,"label":"COL4A1"},{"x":1677272522,"y":13.9914,"chromosome":16,"position":75400285,"label":"CFDP1"},{"x":1726656593,"y":13.6087,"chromosome":17,"position":49384071,"label":"ZNF652-AS1"},{"x":593799075,"y":13.0565,"chromosome":4,"position":155721732,"label":"GUCY1A1"},{"x":754929219,"y":12.8403,"chromosome":6,"position":161130144,"label":"AGPAT4"},{"x":773938984,"y":12.3314,"chromosome":7,"position":19009765,"label":"HDAC9"},{"x":1097803635,"y":11.809,"chromosome":10,"position":44265046,"label":"LINC03089"},{"x":1679423148,"y":11.5252,"chromosome":17,"position":2150626,"label":"SMG6"},{"x":925929678,"y":11.4791,"chromosome":8,"position":20007371,"label":"LPL"},{"x":222637682,"y":11.0643,"chromosome":1,"position":222637682,"label":"MIA3"},{"x":1790363868,"y":10.7785,"chromosome":19,"position":41284294,"label":"HNRNPUL1"},{"x":1749079574,"y":10.4827,"chromosome":18,"position":22422981,"label":"ATP7BP1"},{"x":1400822100,"y":10.4513,"chromosome":12,"position":120978847,"label":"HNF1A-AS1"},{"x":438077343,"y":10.3996,"chromosome":2,"position":215439661,"label":"FN1-DT"},{"x":625394526,"y":10.2906,"chromosome":6,"position":31595451,"label":"NCR3"},{"x":1241598722,"y":10.2338,"chromosome":11,"position":65581592,"label":"EHBP1L1"},{"x":1176017130,"y":10.2159,"chromosome":10,"position":122478541,"label":"HTRA1"},{"x":518338743,"y":10.0664,"chromosome":4,"position":80261400,"label":"PRDM8"},{"x":1083566733,"y":10.0601,"chromosome":10,"position":30028144,"label":"JCAD"}];
     const GENOME_WIDE = 7.301029995663981;
     const LABEL_THRESHOLD = 150000000;
-    const fullView = { xMin: 12752.0, xMax: 3029934447.0, yMin: 0, yMax: 131 };
+    const fullView = { xMin: 12752.0, xMax: 3029934447.0, yMin: 0, yMax: 134 };
     let view = { ...fullView };
 
     const canvas = document.getElementById('plot');
@@ -129,11 +129,18 @@
       ctx.font = '12px Arial';
       ctx.fillStyle = '#111';
       ctx.textAlign = 'center';
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
+      ctx.lineWidth = 0.8;
       for (const item of labels) {
         if (item.x < view.xMin || item.x > view.xMax || item.y < view.yMin || item.y > view.yMax) continue;
         const x = xToCanvas(item.x);
         const y = yToCanvas(item.y);
-        ctx.fillText(item.label, x, y - 8);
+        const labelY = Math.max(padding.top + 12, y - 10);
+        ctx.beginPath();
+        ctx.moveTo(x, y - 2);
+        ctx.lineTo(x, labelY + 2);
+        ctx.stroke();
+        ctx.fillText(item.label, x, labelY);
       }
     }
 
