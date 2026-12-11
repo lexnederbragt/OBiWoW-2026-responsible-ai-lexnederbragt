@@ -1,0 +1,8 @@
+[
+  "tests/test_gwas_plots.py::test_compute_genomic_x_positions_offsets_second_chromosome",
+  "tests/test_gwas_plots.py::test_compute_sliding_window_summary_returns_expected_maxima",
+  "tests/test_gwas_plots.py::test_create_miami_plot_writes_output",
+  "tests/test_gwas_plots.py::test_liftover_positions_requires_liftover_binary",
+  "tests/test_gwas_plots.py::test_normalize_chromosome_handles_common_labels",
+  "tests/test_gwas_plots.py::test_summarize_reference_matches_counts_allele_hits"
+]
