@@ -198,6 +198,8 @@ def create_miami_plot(
     point_size: float = 4.0,
     top_line: pd.DataFrame | None = None,
     bottom_line: pd.DataFrame | None = None,
+    top_labels: pd.DataFrame | None = None,
+    bottom_labels: pd.DataFrame | None = None,
 ) -> Path:
     """Create and save a Miami plot comparing two harmonized GWAS datasets.
 
@@ -232,6 +234,15 @@ def create_miami_plot(
         bottom_line_plot = bottom_line_plot.copy()
         bottom_line_plot["score"] = -bottom_line_plot["score"]
 
+    top_label_plot = None
+    bottom_label_plot = None
+    if top_labels is not None and not top_labels.empty:
+        top_label_plot, _ = compute_genomic_x_positions(top_labels, chromosome_order=chromosomes)
+    if bottom_labels is not None and not bottom_labels.empty:
+        bottom_label_plot, _ = compute_genomic_x_positions(bottom_labels, chromosome_order=chromosomes)
+        bottom_label_plot = bottom_label_plot.copy()
+        bottom_label_plot["minus_log10_p"] = -bottom_label_plot["minus_log10_p"]
+
     fig, ax = plt.subplots(figsize=(16, 8))
     for index, chrom in enumerate(chromosomes):
         color = DEFAULT_CHROMOSOME_COLORS[index % len(DEFAULT_CHROMOSOME_COLORS)]
@@ -246,6 +257,32 @@ def create_miami_plot(
         ax.plot(top_line_plot["x"], top_line_plot["score"], color="#1F2A44", linewidth=1.5)
     if bottom_line_plot is not None:
         ax.plot(bottom_line_plot["x"], bottom_line_plot["score"], color="#7A1F1F", linewidth=1.5)
+
+    if top_label_plot is not None:
+        for row in top_label_plot.itertuples(index=False):
+            ax.annotate(
+                str(row.label),
+                xy=(row.x, row.minus_log10_p),
+                xytext=(0, 6),
+                textcoords="offset points",
+                ha="center",
+                va="bottom",
+                fontsize=8,
+                color="black",
+            )
+
+    if bottom_label_plot is not None:
+        for row in bottom_label_plot.itertuples(index=False):
+            ax.annotate(
+                str(row.label),
+                xy=(row.x, row.minus_log10_p),
+                xytext=(0, -6),
+                textcoords="offset points",
+                ha="center",
+                va="top",
+                fontsize=8,
+                color="black",
+            )
 
     ax.axhline(0, color="black", linewidth=0.8)
     ax.axhline(GENOME_WIDE_SIGNIFICANCE, color="grey", linestyle="--", linewidth=0.8)

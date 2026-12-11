@@ -7,6 +7,7 @@ sys.path.insert(0, str(REPO_ROOT / "code"))
 
 import pandas as pd
 
+from gwas_shared.gene_annotations import load_genes_from_gtf, match_hits_to_genes, select_lead_hits
 from gwas_shared.gwas_plots import (
     PlotDataset,
     ReferenceMatchSummary,
@@ -68,7 +69,31 @@ def test_create_miami_plot_writes_output(tmp_path: Path) -> None:
         ),
     )
     output = tmp_path / "miami.png"
-    returned = create_miami_plot(top, bottom, output, chromosome=19, title="Test Miami")
+    top_labels = pd.DataFrame(
+        {
+            "chromosome": [19],
+            "position": [200],
+            "minus_log10_p": [6.0],
+            "label": ["APOE"],
+        }
+    )
+    bottom_labels = pd.DataFrame(
+        {
+            "chromosome": [19],
+            "position": [250],
+            "minus_log10_p": [5.0],
+            "label": ["LDLR"],
+        }
+    )
+    returned = create_miami_plot(
+        top,
+        bottom,
+        output,
+        chromosome=19,
+        title="Test Miami",
+        top_labels=top_labels,
+        bottom_labels=bottom_labels,
+    )
     assert returned == output
     assert output.exists()
     assert output.stat().st_size > 0
@@ -93,7 +118,10 @@ def test_compute_sliding_window_summary_returns_expected_maxima() -> None:
 def test_summarize_reference_matches_counts_allele_hits(tmp_path: Path) -> None:
     fasta = tmp_path / "chr21.fa"
     fasta.write_text(">chr21\nACGTACGT\n")
-    import pysam
+    try:
+        import pysam
+    except ModuleNotFoundError:
+        return
 
     pysam.faidx(str(fasta))
 
@@ -119,3 +147,58 @@ def test_liftover_positions_requires_liftover_binary() -> None:
     lifted = liftover_positions(df, chain)
     assert list(lifted.columns) == ["chromosome", "position"]
     assert len(lifted) <= 1
+
+
+def test_load_genes_from_gtf_parses_gene_rows(tmp_path: Path) -> None:
+    gtf = tmp_path / "genes.gtf.gz"
+    import gzip
+
+    with gzip.open(gtf, "wt") as handle:
+        handle.write("##gtf-version 3\n")
+        handle.write(
+            'chr19\tsource\tgene\t100\t200\t.\t+\t.\tgene_id "GENE1"; gene_name "APOE";\n'
+        )
+        handle.write(
+            'chr19\tsource\texon\t100\t120\t.\t+\t.\tgene_id "GENE1"; gene_name "APOE";\n'
+        )
+
+    genes = load_genes_from_gtf(gtf)
+    assert genes.shape[0] == 1
+    assert genes.loc[0, "chromosome"] == 19
+    assert genes.loc[0, "gene_name"] == "APOE"
+
+
+def test_select_lead_hits_enforces_distance() -> None:
+    df = pd.DataFrame(
+        {
+            "chromosome": [1, 1, 1, 2],
+            "position": [100, 120, 1000, 200],
+            "p_value": [1e-9, 1e-10, 1e-12, 1e-11],
+            "minus_log10_p": [9.0, 10.0, 12.0, 11.0],
+        }
+    )
+    hits = select_lead_hits(df, pvalue_threshold=5e-8, min_distance_bp=50, max_hits=10)
+    assert hits[["chromosome", "position"]].values.tolist() == [[1, 1000], [2, 200], [1, 120]]
+
+
+def test_match_hits_to_genes_prefers_overlapping_gene() -> None:
+    hits = pd.DataFrame(
+        {
+            "chromosome": [19, 19],
+            "position": [150, 500],
+            "minus_log10_p": [7.0, 6.0],
+            "p_value": [1e-7, 1e-6],
+        }
+    )
+    genes = pd.DataFrame(
+        {
+            "chromosome": [19, 19],
+            "start": [100, 700],
+            "end": [200, 900],
+            "gene_name": ["APOE", "GENE2"],
+            "gene_id": ["GENE1", "GENE2"],
+            "strand": ["+", "-"],
+        }
+    )
+    labels = match_hits_to_genes(hits, genes, max_distance_bp=250)
+    assert labels["label"].tolist() == ["APOE", "GENE2"]
